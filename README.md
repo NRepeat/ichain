@@ -1,15 +1,32 @@
-<p align="center"><img src="assets/icon.png" width="160" alt="ichain icon"></p>
+# ichain
 
-<h1 align="center">ichain</h1>
+Env secrets for developers and their coding agents, synced to all your Macs through
+iCloud Keychain. Works like [envchain](https://github.com/sorah/envchain).
 
-<p align="center"><a href="https://github.com/sorah/envchain">envchain</a>, but your secrets sync to all your Macs through iCloud Keychain.</p>
+```
+$ ichain --set aws AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+AWS_ACCESS_KEY_ID: ••••••••••••••••••••
+AWS_SECRET_ACCESS_KEY: ••••••••••••••••••••••••••••••••••••••••
 
-```sh
-ichain --set aws AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY   # prompts, no echo
-ichain aws terraform plan                                  # runs with both in its env
+$ ichain aws terraform plan
 ```
 
-Set a secret on one Mac, and once iCloud Keychain syncs it, the same command works on your other Macs.
+You type a secret once, on one Mac. Once iCloud Keychain syncs it, the same command works
+on your other Macs.
+
+## For agents
+
+An agent (Claude Code, Codex, Cursor, a cron job) can use a secret without ever seeing it:
+
+```sh
+ichain --list                 # namespaces
+ichain --list aws             # key names, never values
+ichain aws terraform plan     # the value goes into the child's environment, not the transcript
+```
+
+You put values in yourself, through the no-echo prompt or a pipe, so they never pass
+through the chat. Tell your agent to use `ichain NS cmd` and never `--get`, which prints
+the value to stdout.
 
 ## Why it exists
 
@@ -101,14 +118,7 @@ Read this before you put anything important in it.
 |---|---|
 | `main.swift` | the CLI |
 | `provision.py` | App Store Connect API: bundle id, device, Mac App Development profile |
-| `build.sh` | builds `ichain.app`, embeds the profile and icon, signs it, installs it |
-| `assets/` | app icon and alternatives, generated with Gemini |
-
-The icon is a flat ouroboros: a platinum chain whose head is a key, biting its own tail,
-the keychain that comes back around to every Mac. The accents are Pantone Colors of the Year:
-the eye is Mocha Mousse `#A47864` (2025) and the key's teeth are Aqua Splash `#85CED1`
-(2027). The hex values are screen approximations of the TCX swatches. `key-*.png` are the
-other variants.
+| `build.sh` | builds `ichain.app`, embeds the profile, signs it, installs it |
 
 ## License
 
