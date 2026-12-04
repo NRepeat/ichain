@@ -3,13 +3,7 @@
 Env secrets for developers and their coding agents, synced to all your Macs through
 iCloud Keychain. Works like [envchain](https://github.com/sorah/envchain).
 
-```
-$ ichain --set aws AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
-AWS_ACCESS_KEY_ID: ••••••••••••••••••••
-AWS_SECRET_ACCESS_KEY: ••••••••••••••••••••••••••••••••••••••••
-
-$ ichain aws terraform plan
-```
+![ichain demo: set two secrets with masked input, list them as a folder, run a command with both](assets/demo.gif)
 
 You type a secret once, on one Mac. Once iCloud Keychain syncs it, the same command works
 on your other Macs.
