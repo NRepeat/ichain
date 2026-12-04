@@ -58,7 +58,7 @@ Measured on macOS 27:
 | Plain CLI binary with the entitlement, no profile | killed by AMFI on launch (exit 137) |
 | The same binary inside an `.app` with an embedded provisioning profile | works |
 
-So ichain is a ~170-line Swift CLI inside a minimal `ichain.app` that carries a
+So ichain is a ~200-line Swift CLI inside a minimal `ichain.app` that carries a
 provisioning profile. The `ichain` on your PATH is a symlink to the binary inside the
 bundle, and that symlink works.
 
@@ -108,6 +108,7 @@ Same commands, same namespaces. Differences:
 |---|---|
 | `--set --noecho` | always no echo on a terminal |
 | `--require-passphrase` | not supported: no per-access prompt |
+| flat namespaces | folders: `project/service` |
 | one Mac | every Mac on your iCloud account |
 | Linux (gnome-keyring) | macOS only |
 | any key name | plain identifiers; `PATH`, `DYLD_*` and similar are refused |
@@ -153,6 +154,9 @@ Read this before you put anything important in it.
 
 - **Same as envchain:** any process running as you can run `ichain NS env` and read the
   secrets. There is no per-access prompt and no `--require-passphrase`.
+- **No access log:** macOS keeps no record of which process read which item, and ichain
+  does not write one. You cannot find out afterwards who used a secret. Checked on macOS 27:
+  a read leaves nothing in the unified log, `secd` and `securityd` included.
 - **Wider blast radius:** a secret lives on every Mac in your iCloud account, so one
   compromised Mac exposes all of them.
 - **Readable while the screen is locked**, by design (see above).
