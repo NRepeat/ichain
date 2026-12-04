@@ -1,18 +1,31 @@
 # ichain
 
-Env secrets for developers and their coding agents, synced to all your Macs through
-iCloud Keychain. Works like [envchain](https://github.com/sorah/envchain).
+**Your AI agent can use your API keys without ever seeing them.**
+
+Claude Code, Cursor or Codex runs `ichain myapp/stripe npm run deploy`. The key goes
+into that one process's environment, and the chat transcript never gets the value. No
+pasting keys into chat, no `.env` for the agent to `cat`. The secrets live in iCloud
+Keychain and sync to all your Macs.
 
 ![ichain demo: set two secrets with masked input, list them as a folder, run a command with both](assets/demo.gif)
 
-You type a secret once, on one Mac. Once iCloud Keychain syncs it, the same command works
-on your other Macs.
+You type a secret once, on one Mac, with masked input. Once iCloud Keychain syncs it, the
+same command works on your other Macs. Works like [envchain](https://github.com/sorah/envchain).
 
 ## Why
 
-A token in `.zshrc` or `.env` is on disk in plain text. Every shell, every tool and every
-agent that reads your files gets it. ichain keeps it in the keychain and puts it in the
+Agents read files. A key in `.env` or `.zshrc` sits on disk in plain text, so one
+`cat .env` or a stray `grep` puts it in the transcript, in the logs and in the
+model provider's history. ichain keeps the key in the keychain and puts it in the
 environment of one command, only when you name the namespace.
+
+## Add it to your agent
+
+Put one line in `CLAUDE.md`, `AGENTS.md` or `.cursorrules`:
+
+```
+Secrets: run commands as `ichain <namespace> <cmd>` (see `ichain --list`). Never use `ichain --get`, never read .env files.
+```
 
 ## Install
 
