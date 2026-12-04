@@ -104,11 +104,11 @@ Read this before you put anything important in it.
 | `build.sh` | builds `ichain.app`, embeds the profile and icon, signs it, installs it |
 | `assets/` | app icon and alternatives, generated with Gemini |
 
-The icon is a flat ouroboros, a platinum chain biting its own tail, the keychain
-that comes back around to every Mac. Its colors come from the last three Pantone Colors of the
-Year: Mocha Mousse `#A47864` (2025), Cloud Dancer `#F0EEE9` (2026) and Aqua Splash
-`#85CED1` (2027), the snake's eye. The hex values are screen approximations of the TCX
-swatches. `ouro-*.png` are the other arrangements.
+The icon is a flat ouroboros: a platinum chain whose head is a key, biting its own tail,
+the keychain that comes back around to every Mac. The accents are Pantone Colors of the Year:
+the eye is Mocha Mousse `#A47864` (2025) and the key's teeth are Aqua Splash `#85CED1`
+(2027). The hex values are screen approximations of the TCX swatches. `key-*.png` are the
+other variants.
 
 ## License
 
