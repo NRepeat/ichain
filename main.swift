@@ -86,15 +86,49 @@ func base(_ ns: String, _ key: String? = nil) -> [CFString: Any] {
     return q
 }
 
-func readValue(_ key: String) -> String {
-    if isatty(STDIN_FILENO) != 0 {
-        // readpassphrase, not getpass: getpass truncates at 128 bytes on macOS.
-        var buf = [CChar](repeating: 0, count: 16384)
-        guard let p = readpassphrase("\(key): ", &buf, buf.count, RPP_REQUIRE_TTY) else { die("no input") }
-        let s = String(cString: p)
-        if s.utf8.count >= buf.count - 1 { die("\(key): value too long for a tty, pipe it instead") }
-        return s
+/// Password-style prompt on /dev/tty: one "•" per character, backspace erases, ^C aborts.
+/// Echo, line editing and signals are off while it reads, and the terminal is always restored.
+func readMasked(_ prompt: String) -> String {
+    let fd = open("/dev/tty", O_RDWR)
+    guard fd >= 0 else { die("no terminal") }
+    defer { close(fd) }
+    func out(_ s: String) { _ = s.withCString { write(fd, $0, strlen($0)) } }
+    var saved = termios()
+    tcgetattr(fd, &saved)
+    var raw = saved
+    raw.c_lflag &= ~tcflag_t(ECHO | ICANON | ISIG)
+    tcsetattr(fd, TCSAFLUSH, &raw)
+    defer { tcsetattr(fd, TCSAFLUSH, &saved) }
+
+    out(prompt)
+    var bytes: [UInt8] = []
+    var b: UInt8 = 0
+    while read(fd, &b, 1) == 1 {
+        switch b {
+        case 10, 13, 4:  // Enter, ^D
+            out("\n")
+            return String(decoding: bytes, as: UTF8.self)
+        case 3:          // ^C
+            out("\n")
+            tcsetattr(fd, TCSAFLUSH, &saved)
+            exit(130)
+        case 127, 8:     // backspace: drop one UTF-8 character
+            guard !bytes.isEmpty else { continue }
+            while let last = bytes.popLast(), last & 0xC0 == 0x80 {}
+            out("\u{8} \u{8}")
+        case 0...31:     // other control keys (a pasted tab, Esc) are not part of a secret
+            continue
+        default:
+            bytes.append(b)
+            if b & 0xC0 != 0x80 { out("•") }  // one dot per character, not per byte
+        }
     }
+    tcsetattr(fd, TCSAFLUSH, &saved)  // die() exits without running the defers
+    die("no input")
+}
+
+func readValue(_ key: String) -> String {
+    if isatty(STDIN_FILENO) != 0 { return readMasked("\(key): ") }
     // Piped: the whole of stdin is one value (multi-line JSON survives), minus one trailing newline.
     var s = String(decoding: FileHandle.standardInput.readDataToEndOfFile(), as: UTF8.self)
     if s.hasSuffix("\n") { s.removeLast() }
