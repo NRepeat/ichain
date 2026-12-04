@@ -6,7 +6,7 @@
 set -eu
 cd "$(dirname "$0")"
 [ -f local.env ] && . ./local.env
-IDENTITY=${SIGN_IDENTITY:?set SIGN_IDENTITY (see local.env.example)}
+IDENTITY=${IDENTITY:-${SIGN_IDENTITY:?set SIGN_IDENTITY (see local.env.example)}}  # release.sh sets IDENTITY
 PROFILE=${PROFILE:-embedded.provisionprofile}  # release.sh passes the Developer ID one
 VERSION=${VERSION:-0.0.0}
 [ -f "$PROFILE" ] || { echo "no $PROFILE: run provision.py" >&2; exit 1; }

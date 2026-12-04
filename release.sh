@@ -12,7 +12,7 @@ GIT_AUTH='credential.helper=!f(){ echo username=x-access-token; echo password=$G
 KEY=${ASC_KEY_PATH:-~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8}
 ZIP=build/ichain-$V.zip
 
-PROFILE=release.provisionprofile SIGN_IDENTITY=$RELEASE_IDENTITY VERSION=$V NO_INSTALL=1 sh build.sh
+PROFILE=release.provisionprofile IDENTITY=$RELEASE_IDENTITY VERSION=$V NO_INSTALL=1 sh build.sh
 ditto -c -k --keepParent build/ichain.app "$ZIP"
 xcrun notarytool submit "$ZIP" --key "$(eval echo "$KEY")" --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait
 xcrun stapler staple build/ichain.app
