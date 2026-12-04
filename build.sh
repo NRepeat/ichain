@@ -53,6 +53,6 @@ codesign -f -s "$IDENTITY" -o runtime --timestamp --entitlements build/ent.plist
 [ "${NO_INSTALL:-}" = 1 ] && exit 0
 
 mkdir -p ~/Applications ~/.local/bin
-rm -rf ~/Applications/ichain.app && cp -R "$APP" ~/Applications/
+rm -rf ~/Applications/ichain.app && mv "$APP" ~/Applications/
 ln -sf ~/Applications/ichain.app/Contents/MacOS/ichain ~/.local/bin/ichain
 echo "installed: ~/.local/bin/ichain -> ~/Applications/ichain.app"

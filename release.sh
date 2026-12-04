@@ -29,4 +29,5 @@ sed -e "s/@VERSION@/$V/" -e "s/@SHA256@/$SHA/" ichain.rb.in > "$TAP/Casks/ichain
 git -C "$TAP" add Casks/ichain.rb
 git -C "$TAP" commit -qm "ichain $V"
 git -C "$TAP" -c credential.helper= -c "$GIT_AUTH" push -q
+rm -rf build  # a leftover .app shows up in Spotlight next to the installed one
 echo "released v$V: brew install --cask nrepeat/tap/ichain"
