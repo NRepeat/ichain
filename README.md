@@ -69,9 +69,28 @@ ichain --set NS KEY [KEY...]    # prompt for each value (no echo)
 cat sa.json | ichain --set NS KEY   # piped: all of stdin becomes one value, newlines kept
 ichain --get NS KEY             # print one value
 ichain --unset NS KEY [KEY...]
-ichain --list                   # namespaces
+ichain --list                   # tree of namespaces
 ichain --list NS                # key names in a namespace (never values)
+ichain --list FOLDER            # a folder's namespaces with their key names
+ichain --mv NS NEW              # rename a namespace, e.g. into a folder
 ichain NS[,NS2] CMD [ARGS...]   # exec CMD with those namespaces in its environment
+```
+
+A `/` in a namespace makes folders, so one project's secrets stay together:
+
+```
+$ ichain --list
+dotfiles
+miomio/
+  google
+  meta
+$ ichain --list miomio
+google
+  GOOGLE_SA_JSON
+meta
+  META_ACCESS_TOKEN
+  META_CAPI_TOKEN
+$ ichain miomio/meta,miomio/google ./report.sh
 ```
 
 ```

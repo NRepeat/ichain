@@ -3,8 +3,11 @@
 //   ichain --set NS KEY [KEY...]   read each value (no echo on a tty; piped: one KEY, all of stdin)
 //   ichain --get NS KEY            print one value to stdout
 //   ichain --unset NS KEY [KEY...]
-//   ichain --list [NS]             namespaces, or the keys of one (never values)
+//   ichain --list [NS|FOLDER]      tree of namespaces; a folder's tree with keys; a namespace's keys
+//   ichain --mv NS NEW             rename a namespace (e.g. into a folder)
 //   ichain NS[,NS2] CMD [ARGS...]  exec CMD with the namespaces' keys in its environment
+//
+// A "/" in a namespace makes folders: miomio/meta and miomio/google list under miomio/.
 //
 // Items: generic passwords, service "ichain-<NS>", account <KEY>, synchronizable,
 // kSecAttrAccessibleAfterFirstUnlock (readable while the screen is locked, so cron and
@@ -33,6 +36,31 @@ func validKey(_ key: String) -> Bool {
     let u = key.uppercased()
     return !["PATH", "IFS", "SHELL", "HOME", "ENV", "BASH_ENV"].contains(u)
         && !u.hasPrefix("DYLD_") && !u.hasPrefix("LD_")
+}
+
+/// Path segments of letters, digits, "._-", joined by "/" (no "," : it separates namespaces).
+func validNamespace(_ ns: String) -> Bool {
+    ns.range(of: "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$", options: .regularExpression) != nil
+}
+
+/// Folders end with "/", keys (when given) sit under their namespace.
+func printTree(_ all: [(String, String)], under folder: String, withKeys: Bool) {
+    let byNs = Dictionary(grouping: all, by: \.0)
+    let paths = byNs.keys.map { $0.dropFirst(folder.count).split(separator: "/").map(String.init) }
+        .sorted { $0.lexicographicallyPrecedes($1) }
+    var prev: [String] = []
+    for p in paths {
+        var i = 0
+        while i < min(prev.count, p.count) - 1 && prev[i] == p[i] { i += 1 }
+        for d in i..<(p.count - 1) { print(String(repeating: "  ", count: d) + p[d] + "/") }
+        print(String(repeating: "  ", count: p.count - 1) + p.last!)
+        if withKeys {
+            for (_, key) in byNs[folder + p.joined(separator: "/")]! {
+                print(String(repeating: "  ", count: p.count) + key)
+            }
+        }
+        prev = p
+    }
 }
 
 func die(_ msg: String, _ code: Int32 = 1) -> Never {
@@ -122,7 +150,7 @@ func items(_ ns: String?) -> [(String, String)] {
 
 var args = Array(CommandLine.arguments.dropFirst())
 guard let cmd = args.first else {
-    die("usage: ichain --set|--get|--unset|--list ... | ichain NS[,NS] CMD [ARGS...]", 2)
+    die("usage: ichain --set|--get|--unset|--list|--mv ... | ichain NS[,NS] CMD [ARGS...]", 2)
 }
 args.removeFirst()
 
@@ -130,6 +158,7 @@ switch cmd {
 case "--set":
     guard args.count >= 2 else { die("usage: ichain --set NS KEY [KEY...]", 2) }
     if isatty(STDIN_FILENO) == 0 && args.count > 2 { die("piped --set takes one KEY", 2) }
+    guard validNamespace(args[0]) else { die("refusing namespace \(args[0])", 2) }
     for key in args.dropFirst() where !validKey(key) { die("refusing key name \(key)", 2) }
     for key in args.dropFirst() { set(args[0], key, readValue(key)) }
 case "--get":
@@ -143,12 +172,21 @@ case "--unset":
         if st != errSecItemNotFound { check(st, "delete \(args[0])/\(key)") }
     }
 case "--list":
-    let all = items(args.first)
-    if args.isEmpty {
-        for ns in Set(all.map(\.0)).sorted() { print(ns) }
-    } else {
-        for (_, key) in all { print(key) }
-    }
+    guard let arg = args.first else { printTree(items(nil), under: "", withKeys: false); break }
+    let keys = items(arg)
+    for (_, key) in keys { print(key) }
+    let folder = arg.hasSuffix("/") ? arg : arg + "/"
+    let inside = items(nil).filter { $0.0.hasPrefix(folder) }
+    if keys.isEmpty && inside.isEmpty { die("\(arg): no such namespace or folder") }
+    printTree(inside, under: folder, withKeys: true)
+case "--mv":
+    guard args.count == 2 else { die("usage: ichain --mv NS NEW", 2) }
+    let (from, to) = (args[0], args[1])
+    guard validNamespace(to) else { die("refusing namespace \(to)", 2) }
+    if items(from).isEmpty { die("namespace \(from) is empty or missing") }
+    if !items(to).isEmpty { die("namespace \(to) already exists") }
+    check(SecItemUpdate(base(from) as CFDictionary,
+                        [kSecAttrService: prefix + to, kSecAttrLabel: prefix + to] as CFDictionary), "mv \(from)")
 default:
     guard !args.isEmpty else { die("usage: ichain NS[,NS] CMD [ARGS...]", 2) }
     for ns in cmd.split(separator: ",").map(String.init) {
