@@ -14,6 +14,21 @@ $ ichain aws terraform plan
 You type a secret once, on one Mac. Once iCloud Keychain syncs it, the same command works
 on your other Macs.
 
+## Why
+
+A token in `.zshrc` or `.env` is on disk in plain text. Every shell, every tool and every
+agent that reads your files gets it. ichain keeps it in the keychain and puts it in the
+environment of one command, only when you name the namespace.
+
+## Install
+
+```sh
+brew install --cask nrepeat/tap/ichain
+```
+
+The app is signed with a Developer ID and notarized. It needs only iCloud Keychain turned
+on, no Apple Developer account. To build it yourself, see [Build from source](#build-from-source).
+
 ## For agents
 
 An agent (Claude Code, Codex, Cursor, a cron job) can use a secret without ever seeing it:
@@ -28,7 +43,7 @@ You put values in yourself, through the no-echo prompt or a pipe, so they never 
 through the chat. Tell your agent to use `ichain NS cmd` and never `--get`, which prints
 the value to stdout.
 
-## Why it exists
+## Why it is an .app
 
 envchain keeps secrets in the file-based login keychain, and that keychain does not sync.
 iCloud Keychain does sync, but only *synchronizable* items in the *data protection*
@@ -44,8 +59,8 @@ Measured on macOS 27:
 | The same binary inside an `.app` with an embedded provisioning profile | works |
 
 So ichain is a ~170-line Swift CLI inside a minimal `ichain.app` that carries a
-Mac App Development profile. `~/.local/bin/ichain` is a symlink to the binary inside
-the bundle, and that symlink works.
+provisioning profile. The `ichain` on your PATH is a symlink to the binary inside the
+bundle, and that symlink works.
 
 ## Usage
 
@@ -59,13 +74,35 @@ ichain --list NS                # key names in a namespace (never values)
 ichain NS[,NS2] CMD [ARGS...]   # exec CMD with those namespaces in its environment
 ```
 
-To move a namespace over from envchain without the value ever touching your terminal:
-
-```sh
-envchain NS sh -c 'printf %s "$KEY"' | ichain --set NS KEY
+```
+$ ichain aws,github env | grep -E 'AWS_|GH_'
+AWS_ACCESS_KEY_ID=…
+AWS_SECRET_ACCESS_KEY=…
+GH_TOKEN=…
 ```
 
-## Install
+## Coming from envchain
+
+Same commands, same namespaces. Differences:
+
+| envchain | ichain |
+|---|---|
+| `--set --noecho` | always no echo on a terminal |
+| `--require-passphrase` | not supported: no per-access prompt |
+| one Mac | every Mac on your iCloud account |
+| Linux (gnome-keyring) | macOS only |
+| any key name | plain identifiers; `PATH`, `DYLD_*` and similar are refused |
+
+Move a whole namespace without any value showing up in your terminal:
+
+```sh
+NS=aws
+for k in $(envchain --list "$NS"); do
+  envchain "$NS" sh -c 'printf %s "$(printenv "$0")"' "$k" | ichain --set "$NS" "$k"
+done
+```
+
+## Build from source
 
 You need a paid Apple Developer account, because the keychain entitlement comes from a
 provisioning profile. You also need Xcode command line tools, [uv](https://docs.astral.sh/uv/),
@@ -118,7 +155,10 @@ Read this before you put anything important in it.
 |---|---|
 | `main.swift` | the CLI |
 | `provision.py` | App Store Connect API: bundle id, device, Mac App Development profile |
-| `build.sh` | builds `ichain.app`, embeds the profile, signs it, installs it |
+| `build.sh` | builds `ichain.app`, embeds the profile and icon, signs it, installs it |
+| `release.sh` | Developer ID build, notarization, GitHub Release, Homebrew cask |
+| `ichain.rb.in` | the cask template |
+| `assets/icon.png` | the app icon |
 
 ## License
 

@@ -18,10 +18,12 @@ Reads from the environment (see local.env.example):
 """
 import os, re, subprocess, time, base64, pathlib, jwt, requests
 
+import sys
+RELEASE = "--release" in sys.argv  # Developer ID profile for the notarized build (release.sh)
 KEY_ID, ISSUER = os.environ["ASC_KEY_ID"], os.environ["ASC_ISSUER_ID"]
 BUNDLE_ID = os.environ["BUNDLE_ID"]
-CERT_NAME = os.environ["SIGN_IDENTITY"]
-PROFILE_NAME = "ichain Mac Development"
+CERT_NAME = os.environ["RELEASE_IDENTITY" if RELEASE else "SIGN_IDENTITY"]
+PROFILE_NAME = "ichain Developer ID" if RELEASE else "ichain Mac Development"
 KEY_PATH = os.environ.get("ASC_KEY_PATH", f"~/.appstoreconnect/private_keys/AuthKey_{KEY_ID}.p8")
 
 key = pathlib.Path(KEY_PATH).expanduser().read_text()
@@ -46,11 +48,11 @@ found = [b for b in found if b["attributes"]["identifier"] == BUNDLE_ID]
 bundle = found[0] if found else call("POST", "/bundleIds", json={"data": {"type": "bundleIds", "attributes": {
     "identifier": BUNDLE_ID, "name": "ichain", "platform": "MAC_OS"}}})["data"]
 
-# 2. this Mac
+# 2. this Mac (a Developer ID profile lists no devices)
+devices = [] if RELEASE else call("GET", "/devices", params={"filter[platform]": "MAC_OS", "filter[status]": "ENABLED", "limit": 200})["data"]
 hw = subprocess.run(["system_profiler", "SPHardwareDataType"], capture_output=True, text=True).stdout
 udid = re.search(r"Provisioning UDID: (\S+)", hw).group(1)
-devices = call("GET", "/devices", params={"filter[platform]": "MAC_OS", "filter[status]": "ENABLED", "limit": 200})["data"]
-if udid not in {d["attributes"]["udid"] for d in devices}:
+if not RELEASE and udid not in {d["attributes"]["udid"] for d in devices}:
     name = subprocess.run(["scutil", "--get", "ComputerName"], capture_output=True, text=True).stdout.strip()
     devices.append(call("POST", "/devices", json={"data": {"type": "devices", "attributes": {
         "name": name, "udid": udid, "platform": "MAC_OS"}}})["data"])
@@ -67,12 +69,13 @@ if not cert:
 # 4. replace the profile (profiles cannot be edited; a new device needs a new one)
 for p in call("GET", "/profiles", params={"filter[name]": PROFILE_NAME})["data"]:
     call("DELETE", f"/profiles/{p['id']}")
+rel = {"bundleId": {"data": {"type": "bundleIds", "id": bundle["id"]}},
+       "certificates": {"data": [{"type": "certificates", "id": cert["id"]}]}}
+if not RELEASE:
+    rel["devices"] = {"data": [{"type": "devices", "id": d["id"]} for d in devices]}
 prof = call("POST", "/profiles", json={"data": {"type": "profiles",
-    "attributes": {"name": PROFILE_NAME, "profileType": "MAC_APP_DEVELOPMENT"},
-    "relationships": {
-        "bundleId": {"data": {"type": "bundleIds", "id": bundle["id"]}},
-        "certificates": {"data": [{"type": "certificates", "id": cert["id"]}]},
-        "devices": {"data": [{"type": "devices", "id": d["id"]} for d in devices]}}}})["data"]
-out = pathlib.Path(__file__).with_name("embedded.provisionprofile")
+    "attributes": {"name": PROFILE_NAME, "profileType": "MAC_APP_DIRECT" if RELEASE else "MAC_APP_DEVELOPMENT"},
+    "relationships": rel}})["data"]
+out = pathlib.Path(__file__).with_name("release.provisionprofile" if RELEASE else "embedded.provisionprofile")
 out.write_bytes(base64.b64decode(prof["attributes"]["profileContent"]))
 print(f"wrote {out} ({len(devices)} Macs)")

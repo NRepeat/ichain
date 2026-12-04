@@ -1,0 +1,12 @@
+cask "ichain" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/NRepeat/ichain/releases/download/v#{version}/ichain-#{version}.zip"
+  name "ichain"
+  desc "Env secrets for developers and agents, synced through iCloud Keychain"
+  homepage "https://github.com/NRepeat/ichain"
+
+  app "ichain.app"
+  binary "#{appdir}/ichain.app/Contents/MacOS/ichain"
+end
